@@ -59,6 +59,10 @@ function friendlyAuthError(err: unknown): string {
   if (code === 'auth/network-request-failed') {
     return 'Network error while signing in. Please check your connection and retry.';
   }
+  if (code === 'auth/unauthorized-domain') {
+    const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+    return `Sign-in is not yet enabled on "${host}". Add it under Firebase Console → Authentication → Settings → Authorized domains, then try again.`;
+  }
   return err instanceof Error ? err.message : 'Google sign-in failed. Please try again.';
 }
 
