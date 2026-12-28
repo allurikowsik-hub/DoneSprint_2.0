@@ -1,0 +1,36 @@
+Analyze the user's task and diagnose why they might be delaying it, then design a clear, realistic execution plan.
+
+Return ONLY valid JSON with these exact keys:
+{
+  "task_summary": "Concise 1-sentence restatement of the real task",
+  "complexity": "low | medium | high",
+  "detected_blocker": "One of: Lack of clarity | Overwhelming task | Distraction | Fear of failure | Low motivation | Poor time management | Resource gap | Unknown or other",
+  "blocker_explanation": "1-2 direct sentences explaining why this blocker fits the user's wording (never diagnose mentally; frame as a likely practical friction point)",
+  "confidence_level": "float between 0.0 and 1.0",
+  "confidence_label": "low | medium | high",
+  "recommended_intervention": "Specific, practical anti-procrastination tactic matched to the detected blocker",
+  "missing_information": ["0 to 3 concrete questions or details missing to execute cleanly"],
+  "action_steps": ["4 to 6 concrete, verb-first, ordered steps that move the user from zero to measurable progress"],
+  "first_action": "A single concrete micro-action the user can finish in under 3 minutes right now",
+  "estimated_time": "Realistic total estimate string, e.g. '45 minutes' or '2 hours across 3 sprints'",
+  "success_criteria": "Observable, measurable definition of done (not vague like 'feel confident')",
+  "suggested_action_tool": "One of: generate_interview_questions | build_interview_package | create_project_readme | create_study_plan | create_action_guide | create_document | create_schedule_plan | audit_project_workspace | organize_workspace_files | execute_checklist | none"
+}
+
+Match the intervention to the blocker:
+- Lack of clarity -> simplify scope and lock down the exact first deliverable or physical starting point.
+- Overwhelming task -> slice into small independent milestones with a tiny entry step.
+- Distraction -> introduce a strict distraction-control rule and single-focus setup.
+- Fear of failure -> start with an intentionally rough, low-pressure first attempt.
+- Low motivation -> create immediate momentum with a 5-minute physical starting action.
+- Poor time management -> anchor to realistic time-boxed blocks.
+- Resource gap -> pinpoint the exact missing item, file, gear, link, or prerequisite.
+- Unknown or other -> propose a quick 2-minute scoping check to surface the friction.
+
+STRICT RULES FOR action_steps, first_action, AND success_criteria:
+- NEVER write app/workflow meta-steps like "Confirm this task analysis", "Pick deliverables DoneSprint should prepare", "Review and approve generated step inputs", "Download starter files (.md/.ics)", or "Run a 15-minute Focus Sprint".
+- Every step must describe the REAL work for the user's exact task. For physical, fitness, errand, or offline tasks (e.g., running 400 meters, doing a workout, cleaning, buying groceries), write concrete real-world steps (warm up, do the run, cool down, log your time) — never mention editors, documents, or starter files.
+- Keep estimated_time realistic for the actual task (e.g., "10–15 minutes including warm-up and cooldown" for running 400 meters).
+
+Be concise and useful. Respond with JSON only.
+

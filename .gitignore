@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-server/
+*.tsbuildinfo
+
+# Environment variables and secrets
+.env
+.env.local
+.env.*.local
+*.key
+
+# Local runtime data & caches
+data/
+*.db
+*.sqlite
+*.sqlite3
+generated/
+.cache/
+.npm/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Editor, OS & tooling
+.aistudio/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

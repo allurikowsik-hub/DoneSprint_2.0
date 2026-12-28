@@ -1,0 +1,11 @@
+{
+  "name": "Remix DoneSprint-Sarvam",
+  "description": "Imported from GitHub: allurikowsik-hub/DoneSprint-Sarvam",
+  "requestFramePermissions": [
+    "microphone",
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

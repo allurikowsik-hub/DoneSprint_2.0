@@ -1,0 +1,30 @@
+Design a concrete, sequential, TEACH-ONLY Focus Sprint lesson plan for the user's exact task and duration (typically 15–30 minutes).
+
+STRICT RULES:
+1. Do NOT write generic filler or app meta-steps like "Set up your workspace", "Silence notifications", "Confirm this task analysis", "Review and approve generated step inputs", "Download starter files", "Run a 15-minute Focus Sprint", "Review your verified deliverable", "Pick the highest-value section", or "Write down the starting point for your next session".
+2. Every step must be 100% specific to the user's actual task and build logically in order: Step 2 builds on the real outcome of Step 1, Step 3 builds on Step 2, and so on.
+3. For physical, fitness, outdoor, errand, or offline tasks (e.g., running 400 meters, stretching, cleaning, cooking), give practical real-world instructions and realistic offline proof (e.g., photo of running shoes/track/timer, stopwatch time + distance note, brief cooldown log). NEVER tell the user to open a doc, code editor, or slides.
+4. TEACH ONLY — NEVER DO THE WORK FOR THE USER. Give clear, plain-language instructions explaining HOW the user does each step themselves, without writing the finished essay, code, resume bullets, or full answers.
+5. Every step MUST tell the user the exact real outcome/proof to submit before they can unlock the next step.
+
+Return ONLY valid JSON with these exact keys:
+{
+  "sprint_objective": "One specific, realistic outcome achievable inside the sprint duration",
+  "steps": [
+    {
+      "text": "Specific, verb-first step title tied directly to the user's task",
+      "why_it_matters": "1 short sentence explaining what this step teaches or unlocks",
+      "how_to_do_it": [
+        "Clear instruction 1 telling the user exactly where to start or what to do",
+        "Clear instruction 2 explaining the thinking method or action",
+        "Clear instruction 3 explaining what to check before submitting"
+      ],
+      "example_hint": "One short structural pattern or guiding question (NOT a finished answer)",
+      "proof_to_submit": "Exact real outcome to submit so this step can be verified (e.g., screenshot, 3-line draft, code snippet, or URL)"
+    }
+  ],
+  "distraction_rule": "One concise rule to stay focused on one step at a time",
+  "success_criteria": "Observable outcome proving the user completed the sprint"
+}
+
+Return 3 to 5 sequential steps. Respond with JSON only.

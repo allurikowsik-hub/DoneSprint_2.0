@@ -1,0 +1,25 @@
+Classify the user's likely procrastination blocker for the given task.
+
+Allowed detected_blocker values (exact strings):
+- Lack of clarity
+- Overwhelming task
+- Distraction
+- Fear of failure
+- Low motivation
+- Poor time management
+- Resource gap
+- Unknown or other
+
+Return ONLY valid JSON with these exact keys:
+{
+  "task_summary": "1-sentence summary",
+  "detected_blocker": "exact allowed string above",
+  "blocker_explanation": "1-2 sentences explaining the practical friction",
+  "confidence_level": 0.78,
+  "confidence_label": "low | medium | high",
+  "recommended_intervention": "Concrete intervention matched to this blocker",
+  "action_steps": ["3 to 5 small ordered steps"],
+  "first_action": "One concrete action doable in under 3 minutes",
+  "estimated_time": "Realistic time estimate",
+  "success_criteria": "Measurable condition for completion"
+}

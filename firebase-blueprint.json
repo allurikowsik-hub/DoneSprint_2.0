@@ -1,0 +1,93 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile stored strictly under the owner's UID (PII isolated).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document path parameter."
+        },
+        "email": {
+          "type": "string",
+          "description": "Verified Google account email address (owner-only)."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name from Google account."
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional avatar URL from Google account."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server timestamp when profile was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest profile update."
+        },
+        "lastSignInAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest sign-in."
+        }
+      },
+      "required": ["uid", "email", "displayName", "photoURL", "createdAt", "updatedAt", "lastSignInAt"]
+    },
+    "DailyUsage": {
+      "title": "DailyUsage",
+      "description": "Per-user UTC daily AI quota snapshot mirrored from the authoritative server counter.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "dateKey": {
+          "type": "string",
+          "description": "UTC date key in YYYY-MM-DD format."
+        },
+        "used": {
+          "type": "integer",
+          "description": "Number of AI requests used today."
+        },
+        "limit": {
+          "type": "integer",
+          "description": "Configured daily AI request limit."
+        },
+        "remaining": {
+          "type": "integer",
+          "description": "Remaining AI requests for today."
+        },
+        "resetAt": {
+          "type": "string",
+          "description": "ISO-8601 UTC timestamp when the daily quota resets."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest quota sync."
+        }
+      },
+      "required": ["userId", "dateKey", "used", "limit", "remaining", "resetAt", "updatedAt"]
+    }
+  },
+  "auth": {
+    "providers": ["google.com"]
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile document containing verified Google account metadata."
+    },
+    "/users/{userId}/dailyUsage/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailyUsage" },
+      "description": "Owner-only daily AI usage summary keyed by UTC date (YYYY-MM-DD)."
+    }
+  }
+}
