@@ -68,6 +68,7 @@ Stop planning. Start finishing. DoneSprint is a full-stack multimodal AI executi
 ├── eslint.config.mjs            # ESLint configuration (includes Firestore rules linting)
 ├── index.html                   # HTML entry point
 ├── package.json                 # Dependencies & scripts
+├── render.yaml                  # Render Blueprint deployment config
 ├── tsconfig.json                # Frontend TypeScript config
 ├── tsconfig.server.json         # Backend TypeScript config
 └── vite.config.ts               # Vite build & dev config
