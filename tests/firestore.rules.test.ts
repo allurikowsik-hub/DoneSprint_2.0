@@ -4,14 +4,9 @@ import path from 'node:path';
 
 /**
  * Static invariant verification for firestore.rules.
- * Run with: npx tsx firestore.rules.test.ts
+ * Run with: npx tsx tests/firestore.rules.test.ts
  */
-const rulesPath = path.resolve(
-  process.cwd(),
-  fs.existsSync(path.resolve(process.cwd(), 'firestore.rules'))
-    ? 'firestore.rules'
-    : 'DRAFT_firestore.rules'
-);
+const rulesPath = path.resolve(process.cwd(), 'firestore.rules');
 const rules = fs.readFileSync(rulesPath, 'utf-8');
 
 assert.ok(rules.includes("rules_version = '2';"), 'Rules version must be 2');

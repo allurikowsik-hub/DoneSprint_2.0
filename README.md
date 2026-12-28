@@ -48,7 +48,11 @@ Stop planning. Start finishing. DoneSprint is a full-stack multimodal AI executi
 │   └── styles/                  # Global theme styles
 ├── prompts/                     # Server-side AI system & task prompts
 ├── public/                      # Static public assets (favicon)
-├── tests/                       # Automated tests (proctor, proof, recovery)
+├── tests/                       # Automated tests (proctor, proof, recovery, rules)
+│   ├── firestore.rules.test.ts
+│   ├── focus_sprint_proctor.test.ts
+│   ├── proof_of_completion.test.ts
+│   └── recovery_agent.test.ts
 ├── docs/                        # Project documentation
 │   ├── architecture.md
 │   ├── development_progress.md
@@ -60,7 +64,6 @@ Stop planning. Start finishing. DoneSprint is a full-stack multimodal AI executi
 ├── firebase-applet-config.json  # Firebase client configuration
 ├── firebase-blueprint.json      # Firestore schema blueprint
 ├── firestore.rules              # Firestore security rules
-├── firestore.rules.test.ts      # Firestore rules tests
 ├── .env.example                 # Environment template (SARVAM_API_KEY only)
 ├── eslint.config.mjs            # ESLint configuration (includes Firestore rules linting)
 ├── index.html                   # HTML entry point
