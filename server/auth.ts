@@ -26,16 +26,22 @@ interface FirebaseAppletConfig {
 let cachedApp: App | null = null;
 
 function readProjectId(): string {
-  const envProjectId = process.env.FIREBASE_PROJECT_ID?.trim();
+  const envProjectId =
+    process.env.FIREBASE_PROJECT_ID?.trim() ||
+    process.env.VITE_FIREBASE_PROJECT_ID?.trim();
   if (envProjectId) return envProjectId;
 
   const configPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
-  const raw = fs.readFileSync(configPath, 'utf-8');
-  const config = JSON.parse(raw) as FirebaseAppletConfig;
-  if (!config.projectId || typeof config.projectId !== 'string') {
-    throw new Error('Missing projectId in firebase-applet-config.json');
+  if (fs.existsSync(configPath)) {
+    const raw = fs.readFileSync(configPath, 'utf-8');
+    const config = JSON.parse(raw) as FirebaseAppletConfig;
+    if (config.projectId && typeof config.projectId === 'string') {
+      return config.projectId;
+    }
   }
-  return config.projectId;
+  throw new Error(
+    'Missing Firebase project ID. Set FIREBASE_PROJECT_ID or VITE_FIREBASE_PROJECT_ID in your server environment.'
+  );
 }
 
 function getAdminApp(): App {

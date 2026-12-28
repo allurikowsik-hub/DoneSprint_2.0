@@ -11,6 +11,7 @@ dist-server/
 .env.local
 .env.*.local
 *.key
+firebase-applet-config.json
 
 # Local runtime data & caches
 data/

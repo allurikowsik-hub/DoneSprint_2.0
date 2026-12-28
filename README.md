@@ -61,10 +61,10 @@ Stop planning. Start finishing. DoneSprint is a full-stack multimodal AI executi
 │   ├── screenshots/
 │   ├── audits/                  # Historical execution audits
 │   └── milestones/              # Milestone implementation & polish reports
-├── firebase-applet-config.json  # Firebase client configuration
-├── firebase-blueprint.json      # Firestore schema blueprint
-├── firestore.rules              # Firestore security rules
-├── .env.example                 # Environment template (SARVAM_API_KEY only)
+├── firebase-applet-config.example.json  # Placeholder Firebase config template (real file gitignored)
+├── firebase-blueprint.json              # Firestore schema blueprint
+├── firestore.rules                      # Firestore security rules
+├── .env.example                         # Environment template (no secrets)
 ├── eslint.config.mjs            # ESLint configuration (includes Firestore rules linting)
 ├── index.html                   # HTML entry point
 ├── package.json                 # Dependencies & scripts
@@ -85,11 +85,7 @@ Stop planning. Start finishing. DoneSprint is a full-stack multimodal AI executi
    ```bash
    cp .env.example .env
    ```
-   Set your single server-side key in `.env`:
-   ```env
-   SARVAM_API_KEY=your_actual_sarvam_api_key
-   ```
-   No other API keys or per-model environment variables are required.
+   Set your single server-side Sarvam key (`SARVAM_API_KEY`) and your `VITE_FIREBASE_*` values in `.env` (or provide a local gitignored `firebase-applet-config.json`). No API keys are committed to GitHub.
 
 3. **Run the development server:**
    ```bash
@@ -97,7 +93,7 @@ Stop planning. Start finishing. DoneSprint is a full-stack multimodal AI executi
    ```
    Open `http://localhost:3000`.
 
-## Build & Deployment
+## Build & Deployment (Render)
 
 ```bash
 npm run lint     # Type-check frontend and backend
@@ -105,9 +101,15 @@ npm run build    # Build frontend (dist/) and server (dist-server/)
 npm start        # Run production Express server on PORT (default 3000)
 ```
 
-Deploy to any Node.js host (such as Render, Railway, or Fly.io) with `SARVAM_API_KEY` set as a server environment variable. *(Note: This is a Node.js/TypeScript app and cannot be deployed directly to Python-only hosts like Streamlit Community Cloud.)*
+This repository includes a [`render.yaml`](render.yaml) Blueprint for deployment on [Render](https://render.com):
+
+1. Push this repo to GitHub (`firebase-applet-config.json` and `.env` are gitignored so no API keys are committed).
+2. In Render, click **New → Blueprint** and select your GitHub repository.
+3. When prompted, enter your `SARVAM_API_KEY` and `VITE_FIREBASE_*` environment variables (from your Firebase project settings / local `firebase-applet-config.json`) and deploy.
+4. Add your `*.onrender.com` URL under **Firebase Console → Authentication → Settings → Authorized domains** so Google Sign-In works.
 
 ## Security
 
+- No API keys or config secrets are committed to GitHub (`firebase-applet-config.json` and `.env` are in `.gitignore`).
 - `SARVAM_API_KEY` is read strictly on the server and never sent to the browser.
 - Firestore access control rules live in `firestore.rules` and are documented in [`docs/security_spec.md`](docs/security_spec.md).
