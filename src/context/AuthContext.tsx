@@ -28,16 +28,26 @@ import {
   handleFirestoreError,
   OperationType,
 } from '../firebase.ts';
-import { setAuthTokenProvider, setQuotaListener } from '../api.ts';
+import { api, setAuthTokenProvider, setQuotaListener } from '../api.ts';
 import type { QuotaStatus } from '../shared/models.ts';
+
+export interface GuestUserInfo {
+  uid: string;
+  email: string;
+  displayName: string;
+}
 
 interface AuthContextValue {
   authReady: boolean;
   user: User | null;
+  isGuest: boolean;
+  guestUser: GuestUserInfo | null;
   signingIn: boolean;
+  enteringGuest: boolean;
   authError: string;
   quota: QuotaStatus | null;
   signInWithGoogle: () => Promise<void>;
+  continueAsGuest: () => Promise<void>;
   signOutUser: () => Promise<void>;
   syncQuota: (next: QuotaStatus | undefined | null) => void;
   clearAuthError: () => void;
@@ -69,17 +79,25 @@ function friendlyAuthError(err: unknown): string {
 export function FirebaseProvider({ children }: { children: ReactNode }) {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  const [guestUser, setGuestUser] = useState<GuestUserInfo | null>(null);
   const [signingIn, setSigningIn] = useState(false);
+  const [enteringGuest, setEnteringGuest] = useState(false);
   const [authError, setAuthError] = useState('');
   const [quota, setQuota] = useState<QuotaStatus | null>(null);
   const lastMirroredKeyRef = useRef<string>('');
+  // Guest session token lives strictly in memory — never persisted to localStorage/sessionStorage.
+  const guestTokenRef = useRef<string | null>(null);
 
-  // Provide fresh Firebase ID token to api.ts for every authenticated request
+  const isGuest = !user && Boolean(guestUser);
+
+  // Provide active Bearer token (Firebase ID token for Google users, signed guest token for guests)
   useEffect(() => {
     setAuthTokenProvider(async () => {
       const current = auth.currentUser;
-      if (!current) return null;
-      return current.getIdToken();
+      if (current) {
+        return current.getIdToken();
+      }
+      return guestTokenRef.current;
     });
     return () => setAuthTokenProvider(null);
   }, []);
@@ -122,10 +140,16 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       setUser(firebaseUser);
       setAuthReady(true);
       if (!firebaseUser) {
-        setQuota(null);
-        lastMirroredKeyRef.current = '';
+        // Keep active guest session intact if the user explicitly started one
+        if (!guestTokenRef.current) {
+          setQuota(null);
+          lastMirroredKeyRef.current = '';
+        }
         return;
       }
+      // Signing in with Google automatically upgrades & clears any guest session
+      guestTokenRef.current = null;
+      setGuestUser(null);
       if (!firebaseUser.emailVerified) {
         setAuthError('Please sign in with a verified Google account.');
         return;
@@ -138,38 +162,36 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
     return () => unsubscribe();
   }, [upsertUserProfile]);
 
-  const syncQuota = useCallback(
-    (next: QuotaStatus | undefined | null) => {
-      if (!next) return;
-      setQuota(next);
-      const current = auth.currentUser;
-      if (!current || !current.emailVerified) return;
+  const syncQuota = useCallback((next: QuotaStatus | undefined | null) => {
+    if (!next) return;
+    setQuota(next);
+    // Guests never write to Firestore; their quota is enforced purely on the server.
+    const current = auth.currentUser;
+    if (!current || !current.emailVerified || next.is_guest) return;
 
-      const mirrorKey = `${current.uid}:${next.date_key}:${next.used}:${next.limit}:${next.remaining}`;
-      if (lastMirroredKeyRef.current === mirrorKey) return;
-      lastMirroredKeyRef.current = mirrorKey;
+    const mirrorKey = `${current.uid}:${next.date_key}:${next.used}:${next.limit}:${next.remaining}`;
+    if (lastMirroredKeyRef.current === mirrorKey) return;
+    lastMirroredKeyRef.current = mirrorKey;
 
-      const usagePath = `users/${current.uid}/dailyUsage/${next.date_key}`;
-      const usageRef = doc(db, 'users', current.uid, 'dailyUsage', next.date_key);
-      setDoc(usageRef, {
-        userId: current.uid,
-        dateKey: next.date_key,
-        used: next.used,
-        limit: next.limit,
-        remaining: next.remaining,
-        resetAt: next.reset_at,
-        updatedAt: serverTimestamp(),
-      }).catch((error) => {
-        lastMirroredKeyRef.current = '';
-        try {
-          handleFirestoreError(error, OperationType.WRITE, usagePath);
-        } catch {
-          // Non-blocking mirror sync — server enforces authoritative quota
-        }
-      });
-    },
-    []
-  );
+    const usagePath = `users/${current.uid}/dailyUsage/${next.date_key}`;
+    const usageRef = doc(db, 'users', current.uid, 'dailyUsage', next.date_key);
+    setDoc(usageRef, {
+      userId: current.uid,
+      dateKey: next.date_key,
+      used: next.used,
+      limit: next.limit,
+      remaining: next.remaining,
+      resetAt: next.reset_at,
+      updatedAt: serverTimestamp(),
+    }).catch((error) => {
+      lastMirroredKeyRef.current = '';
+      try {
+        handleFirestoreError(error, OperationType.WRITE, usagePath);
+      } catch {
+        // Non-blocking mirror sync — server enforces authoritative quota
+      }
+    });
+  }, []);
 
   // Automatically sync quota whenever any API response includes a fresh quota payload
   useEffect(() => {
@@ -190,10 +212,39 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const signOutUser = useCallback(async () => {
+  const continueAsGuest = useCallback(async () => {
+    setEnteringGuest(true);
     setAuthError('');
     try {
+      const session = await api.createGuestSession();
+      guestTokenRef.current = session.token;
+      setGuestUser({
+        uid: session.user.uid,
+        email: session.user.email,
+        displayName: session.user.name || 'Guest',
+      });
+      setQuota(session.quota);
+      lastMirroredKeyRef.current = '';
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Could not start guest session. Please try again.');
+    } finally {
+      setEnteringGuest(false);
+    }
+  }, []);
+
+  const signOutUser = useCallback(async () => {
+    setAuthError('');
+    if (!auth.currentUser) {
+      guestTokenRef.current = null;
+      setGuestUser(null);
+      setQuota(null);
+      lastMirroredKeyRef.current = '';
+      return;
+    }
+    try {
       await signOut(auth);
+      guestTokenRef.current = null;
+      setGuestUser(null);
       setQuota(null);
       lastMirroredKeyRef.current = '';
     } catch (err) {
@@ -205,15 +256,32 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
     () => ({
       authReady,
       user,
+      isGuest,
+      guestUser,
       signingIn,
+      enteringGuest,
       authError,
       quota,
       signInWithGoogle,
+      continueAsGuest,
       signOutUser,
       syncQuota,
       clearAuthError: () => setAuthError(''),
     }),
-    [authReady, user, signingIn, authError, quota, signInWithGoogle, signOutUser, syncQuota]
+    [
+      authReady,
+      user,
+      isGuest,
+      guestUser,
+      signingIn,
+      enteringGuest,
+      authError,
+      quota,
+      signInWithGoogle,
+      continueAsGuest,
+      signOutUser,
+      syncQuota,
+    ]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

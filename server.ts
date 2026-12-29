@@ -65,8 +65,8 @@ import {
 } from './src/shared/models.js';
 import { assessProctorEligibility } from './src/shared/presenters.js';
 import { createRateLimiter } from './server/rate_limit.js';
-import { getRequestUserId, requireAuth } from './server/auth.js';
-import { consumeQuota, getQuotaStatus } from './server/quota.js';
+import { getRequestUserId, isGuestUserId, issueGuestToken, requireAuth } from './server/auth.js';
+import { consumeQuota, getQuotaStatus, registerGuestIpHash } from './server/quota.js';
 import {
   buildRecoveryCandidate,
   detectRecoverySignals,
@@ -80,6 +80,7 @@ import {
 import { estimateRealisticSprintMinutes } from './src/shared/sprintDuration.js';
 
 const apiLimiter = createRateLimiter();
+const guestSessionLimiter = createRateLimiter();
 const MAX_AUTO_SCREEN_CHECKS_PER_SPRINT = 20;
 
 function enforceRateLimit(
@@ -107,15 +108,17 @@ const PORT = Number(process.env.PORT || 3000);
 const HOST = '0.0.0.0';
 
 const app = express();
+app.set('trust proxy', 1);
 app.use(express.json({ limit: '20mb' }));
 
 function getUserId(req: Request): string {
   const uid = getRequestUserId(req);
   if (req.authUser?.email) {
     const ws = getOrCreateWorkspace(uid);
-    if (ws.email !== req.authUser.email || ws.provider !== 'workspace') {
+    const targetProvider = req.authUser.isGuest ? 'local_dev' : 'workspace';
+    if (ws.email !== req.authUser.email || ws.provider !== targetProvider) {
       ws.email = req.authUser.email;
-      ws.provider = 'workspace';
+      ws.provider = targetProvider;
     }
   }
   return uid;
@@ -124,8 +127,11 @@ function getUserId(req: Request): string {
 function enforceAiQuota(res: Response, userId: string): boolean {
   const result = consumeQuota(userId, isSarvamConfigured());
   if (!result.allowed) {
+    const guest = isGuestUserId(userId);
     res.status(429).json({
-      error: `Daily AI limit reached (${result.used}/${result.limit}). Your quota resets at UTC midnight (${result.reset_at.slice(11, 16)} UTC).`,
+      error: guest
+        ? `Guest daily AI limit reached (${result.used}/${result.limit}). Sign in with Google to continue with a saved account, or wait until UTC midnight (${result.reset_at.slice(11, 16)} UTC).`
+        : `Daily AI limit reached (${result.used}/${result.limit}). Your quota resets at UTC midnight (${result.reset_at.slice(11, 16)} UTC).`,
       quota: {
         used: result.used,
         limit: result.limit,
@@ -133,6 +139,7 @@ function enforceAiQuota(res: Response, userId: string): boolean {
         reset_at: result.reset_at,
         date_key: result.date_key,
         enforced: result.enforced,
+        is_guest: guest,
       },
     });
     return false;
@@ -145,7 +152,35 @@ app.get('/api/health', (_req: Request, res: Response) => {
   res.json({ ok: true, service: 'donesprint', sarvamConfigured: isSarvamConfigured() });
 });
 
-// All remaining API routes require a verified Firebase Google Sign-In ID token
+// Guest trial session (public, rate-limited per IP, strictly capped daily AI credits)
+app.post('/api/guest/session', (req: Request, res: Response) => {
+  const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+  const limitCheck = guestSessionLimiter.check(`guest_create:${clientIp}`, 10, 60 * 60 * 1000);
+  if (!limitCheck.allowed) {
+    res.status(429).json({
+      error: 'Too many guest sessions started recently from this network. Please sign in with Google or try again later.',
+    });
+    return;
+  }
+  const session = issueGuestToken(clientIp);
+  registerGuestIpHash(session.user.uid, session.user.ipHash);
+  const ws = getOrCreateWorkspace(session.user.uid, session.user.email);
+  ws.email = session.user.email;
+  ws.provider = 'local_dev';
+  res.status(201).json({
+    token: session.token,
+    user: {
+      uid: session.user.uid,
+      email: session.user.email,
+      name: session.user.name,
+      isGuest: true,
+    },
+    expiresAt: session.expiresAt,
+    quota: getQuotaStatus(session.user.uid, isSarvamConfigured(), session.user.ipHash),
+  });
+});
+
+// All remaining API routes require either a verified Firebase Google ID token or a signed guest token
 app.use('/api', requireAuth);
 
 // Current user's daily AI quota status

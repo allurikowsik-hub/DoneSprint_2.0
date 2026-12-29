@@ -46,7 +46,30 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
+export interface GuestSessionResponse {
+  token: string;
+  user: {
+    uid: string;
+    email: string;
+    name: string;
+    isGuest: true;
+  };
+  expiresAt: string;
+  quota: QuotaStatus;
+}
+
 export const api = {
+  createGuestSession: async (): Promise<GuestSessionResponse> => {
+    const resp = await fetch('/api/guest/session', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      throw new Error((data as { error?: string })?.error || 'Could not start guest session. Please try again.');
+    }
+    return data as GuestSessionResponse;
+  },
   getWorkspace: () => request<WorkspaceSnapshot>('/api/workspace'),
   getQuota: () => request<QuotaStatus>('/api/quota'),
   resetWorkspace: () => request<WorkspaceSnapshot>('/api/workspace/reset', { method: 'POST' }),

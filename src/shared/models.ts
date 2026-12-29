@@ -843,12 +843,14 @@ export interface QuotaStatus {
   reset_at: string;
   date_key: string;
   enforced: boolean;
+  is_guest?: boolean;
 }
 
 export interface WorkspaceSnapshot {
   user: {
     email: string;
     provider: 'local_dev' | 'workspace';
+    is_guest?: boolean;
   };
   active_task: WorkflowTaskState | null;
   active_plan: AgentPlan | null;

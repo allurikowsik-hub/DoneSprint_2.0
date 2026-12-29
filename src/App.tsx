@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Menu } from 'lucide-react';
+import { ArrowLeft, Menu } from 'lucide-react';
 import type { ActionCenterSubtab, PageKey, StageInfo, WorkspaceSnapshot } from './shared/models.ts';
 import { api } from './api.ts';
 import { Sidebar } from './components/Sidebar.tsx';
@@ -16,19 +16,59 @@ import { FeatureCards3DLayer } from './components/FeatureCards3DLayer.tsx';
 import { AuthGate } from './components/AuthGate.tsx';
 import { useAuth } from './context/AuthContext.tsx';
 
+const SECONDARY_PAGES: ReadonlySet<PageKey> = new Set([
+  'Settings',
+  'Proof of Completion',
+  'Recovery Center',
+  'Productivity Insights',
+  'Sprint History',
+]);
+
+interface NavEntry {
+  page: PageKey;
+  subtab: ActionCenterSubtab;
+}
+
 export default function App() {
-  const { authReady, user, quota: authQuota, signOutUser } = useAuth();
+  const { authReady, user, isGuest, guestUser, quota: authQuota, signInWithGoogle, signOutUser } = useAuth();
   const [snapshot, setSnapshot] = useState<WorkspaceSnapshot | null>(null);
   const [currentPage, setCurrentPage] = useState<PageKey>('Overview');
   const [currentSubtab, setCurrentSubtab] = useState<ActionCenterSubtab>('plan');
+  const [navHistory, setNavHistory] = useState<NavEntry[]>([]);
   const [busy, setBusy] = useState(false);
   const [errorBanner, setErrorBanner] = useState('');
   const [reportTaskId, setReportTaskId] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
+  const navigateTo = (page: PageKey, subtab?: ActionCenterSubtab | null) => {
+    setErrorBanner('');
+    if (page !== currentPage) {
+      setNavHistory((prev) => [...prev.slice(-19), { page: currentPage, subtab: currentSubtab }]);
+    }
+    setCurrentPage(page);
+    if (subtab) {
+      setCurrentSubtab(subtab);
+    }
+    setSidebarOpen(false);
+  };
+
+  const goBack = () => {
+    setErrorBanner('');
+    setSidebarOpen(false);
+    if (navHistory.length > 0) {
+      const prev = navHistory[navHistory.length - 1];
+      setNavHistory((hist) => hist.slice(0, -1));
+      setCurrentPage(prev.page);
+      setCurrentSubtab(prev.subtab);
+      return;
+    }
+    setCurrentPage('Overview');
+    setCurrentSubtab('plan');
+  };
+
   useEffect(() => {
     if (!authReady) return;
-    if (!user) {
+    if (!user && !isGuest) {
       setSnapshot(null);
       setSidebarOpen(false);
       setErrorBanner('');
@@ -50,7 +90,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [authReady, user]);
+  }, [authReady, user, isGuest, guestUser?.uid]);
 
   useEffect(() => {
     if (!sidebarOpen) return;
@@ -84,15 +124,10 @@ export default function App() {
       setSidebarOpen(false);
       return;
     }
-    setErrorBanner('');
-    setCurrentPage(stage.page);
-    if (stage.subtab) {
-      setCurrentSubtab(stage.subtab);
-    }
-    setSidebarOpen(false);
+    navigateTo(stage.page, stage.subtab);
   };
 
-  if (!authReady || !user || !user.emailVerified) {
+  if (!authReady || ((!user || !user.emailVerified) && !isGuest)) {
     return <AuthGate />;
   }
 
@@ -126,6 +161,10 @@ export default function App() {
     snapshot.stages.find((s) => s.stage === (snapshot.active_task?.current_stage || 'task_intake')) ||
     snapshot.stages[0];
 
+  const prevNavEntry = navHistory.length > 0 ? navHistory[navHistory.length - 1] : null;
+  const showBackButton = SECONDARY_PAGES.has(currentPage);
+  const backTargetLabel = prevNavEntry ? prevNavEntry.page : 'Overview';
+
   return (
     <div className="ds-app-shell">
       <header className="ds-topbar">
@@ -144,10 +183,21 @@ export default function App() {
               <span className="ds-menu-btn-dot" aria-hidden="true" />
             )}
           </button>
+          {showBackButton && (
+            <button
+              type="button"
+              className="ds-menu-btn"
+              aria-label={`Back to ${backTargetLabel}`}
+              title={`Back to ${backTargetLabel}`}
+              onClick={goBack}
+            >
+              <ArrowLeft size={18} />
+            </button>
+          )}
           <button
             type="button"
             className="ds-topbar-brand"
-            onClick={() => setCurrentPage('Overview')}
+            onClick={() => navigateTo('Overview')}
           >
             <span className="ds-logo-mark ds-logo-mark-sm">DS</span>
             <span className="ds-topbar-title">DoneSprint</span>
@@ -159,15 +209,25 @@ export default function App() {
               type="button"
               className={`ds-quota-pill${activeQuota.enforced && activeQuota.remaining <= 0 ? ' exhausted' : activeQuota.enforced && activeQuota.remaining <= 5 ? ' low' : ''}`}
               title={
-                activeQuota.enforced
-                  ? `${activeQuota.remaining} of ${activeQuota.limit} daily AI requests remaining`
-                  : 'Local mode active — server daily quota will apply when AI key is enabled'
+                currentPage === 'Settings'
+                  ? `Back to ${backTargetLabel}`
+                  : activeQuota.enforced
+                    ? `${activeQuota.remaining} of ${activeQuota.limit} daily AI requests remaining${isGuest ? ' (Guest mode)' : ''}`
+                    : 'Local mode active — server daily quota will apply when AI key is enabled'
               }
-              onClick={() => setCurrentPage('Settings')}
+              onClick={() => {
+                if (currentPage === 'Settings') {
+                  goBack();
+                } else {
+                  navigateTo('Settings');
+                }
+              }}
             >
               {activeQuota.enforced
-                ? `${activeQuota.remaining}/${activeQuota.limit} AI`
-                : 'Local Mode'}
+                ? `${isGuest ? 'Guest · ' : ''}${activeQuota.remaining}/${activeQuota.limit} AI`
+                : isGuest
+                  ? 'Guest · Local'
+                  : 'Local Mode'}
             </button>
           )}
           <span className="ds-topbar-stage" title="Current workflow stage">
@@ -193,18 +253,17 @@ export default function App() {
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         onNavigateStage={handleNavigateStage}
-        onNavigatePage={(page) => {
-          setErrorBanner('');
-          setCurrentPage(page);
-          setSidebarOpen(false);
-        }}
+        onNavigatePage={(page) => navigateTo(page)}
         onSignOut={() => {
           setSidebarOpen(false);
+          setNavHistory([]);
           setCurrentPage('Overview');
           setCurrentSubtab('plan');
           void signOutUser();
         }}
-        displayName={user.displayName || undefined}
+        displayName={isGuest ? 'Guest Account' : user?.displayName || undefined}
+        isGuest={isGuest}
+        onUpgradeWithGoogle={() => void signInWithGoogle()}
         quota={activeQuota}
       />
 
@@ -219,16 +278,17 @@ export default function App() {
               busy={busy}
               onSubmitTask={(payload) =>
                 runAction(() => api.submitTask(payload), () => {
-                  setCurrentPage('Task Analysis');
+                  navigateTo('Task Analysis');
                 })
               }
               onStartNewTask={() =>
                 runAction(() => api.startNewTask(), () => {
+                  setNavHistory([]);
                   setCurrentPage('Overview');
                   setCurrentSubtab('plan');
                 })
               }
-              onContinueToAnalysis={() => setCurrentPage('Task Analysis')}
+              onContinueToAnalysis={() => navigateTo('Task Analysis')}
             />
           )}
 
@@ -239,13 +299,11 @@ export default function App() {
               onEditAnalysis={(payload) => runAction(() => api.editAnalysis(payload))}
               onConfirmAnalysis={() =>
                 runAction(() => api.confirmAnalysis(), () => {
-                  setCurrentPage('AI Action Center');
-                  setCurrentSubtab('plan');
+                  navigateTo('AI Action Center', 'plan');
                 })
               }
               onGoToActionCenter={() => {
-                setCurrentPage('AI Action Center');
-                setCurrentSubtab('plan');
+                navigateTo('AI Action Center', 'plan');
               }}
             />
           )}
@@ -288,9 +346,9 @@ export default function App() {
               }}
               onOpenCompletionReport={() => {
                 if (snapshot.active_task) setReportTaskId(snapshot.active_task.task_id);
-                setCurrentPage('Proof of Completion');
+                navigateTo('Proof of Completion');
               }}
-              onGoToSprint={() => setCurrentPage('Focus Sprint')}
+              onGoToSprint={() => navigateTo('Focus Sprint')}
             />
           )}
 
@@ -338,7 +396,7 @@ export default function App() {
               }}
               onFinalizeSprint={(payload) =>
                 runAction(() => api.finalizeSprint(payload), () => {
-                  setCurrentPage('Sprint History');
+                  navigateTo('Sprint History');
                 })
               }
               onInterruptSprint={async (payload) => {
@@ -346,7 +404,7 @@ export default function App() {
                 setSnapshot(res.snapshot);
                 return res.recommendations;
               }}
-              onOpenRecoveryCenter={() => setCurrentPage('Recovery Center')}
+              onOpenRecoveryCenter={() => navigateTo('Recovery Center')}
               onSnapshotUpdate={(next) => setSnapshot(next)}
             />
           )}
@@ -360,14 +418,13 @@ export default function App() {
                   const stage = next.active_task?.current_stage || 'task_intake';
                   const info = next.stages.find((s) => s.stage === stage);
                   if (info) {
-                    setCurrentPage(info.page);
-                    if (info.subtab) setCurrentSubtab(info.subtab);
+                    navigateTo(info.page, info.subtab);
                   }
                 })
               }
               onOpenCompletionReport={(taskId) => {
                 setReportTaskId(taskId);
-                setCurrentPage('Proof of Completion');
+                navigateTo('Proof of Completion');
               }}
             />
           )}
@@ -381,7 +438,7 @@ export default function App() {
               onUpdateChecklist={(itemId, status, evidence) =>
                 runAction(() => api.updateChecklistItem(itemId, { status, evidence }))
               }
-              onOpenRecoveryCenter={() => setCurrentPage('Recovery Center')}
+              onOpenRecoveryCenter={() => navigateTo('Recovery Center')}
             />
           )}
 
@@ -392,19 +449,18 @@ export default function App() {
               onSnapshotUpdate={(next) => setSnapshot(next)}
               onOpenCompletionReport={(taskId) => {
                 setReportTaskId(taskId);
-                setCurrentPage('Proof of Completion');
+                navigateTo('Proof of Completion');
               }}
               onResumeTask={(taskId) =>
                 runAction(() => api.resumeTask(taskId), (next) => {
                   const stage = next.active_task?.current_stage || 'task_intake';
                   const info = next.stages.find((s) => s.stage === stage);
                   if (info) {
-                    setCurrentPage(info.page);
-                    if (info.subtab) setCurrentSubtab(info.subtab);
+                    navigateTo(info.page, info.subtab);
                   }
                 })
               }
-              onGoToSprint={() => setCurrentPage('Focus Sprint')}
+              onGoToSprint={() => navigateTo('Focus Sprint')}
             />
           )}
 
@@ -415,11 +471,14 @@ export default function App() {
               snapshot={snapshot}
               busy={busy}
               quota={activeQuota}
-              userDisplayName={user.displayName || undefined}
+              userDisplayName={isGuest ? 'Guest Account' : user?.displayName || undefined}
+              isGuest={isGuest}
+              onUpgradeWithGoogle={() => void signInWithGoogle()}
               onSignOut={() => void signOutUser()}
               onSaveSettings={(payload) => runAction(() => api.updateSettings(payload))}
               onResetWorkspace={() =>
                 runAction(() => api.resetWorkspace(), () => {
+                  setNavHistory([]);
                   setCurrentPage('Overview');
                   setCurrentSubtab('plan');
                 })

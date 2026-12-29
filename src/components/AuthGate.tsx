@@ -1,4 +1,4 @@
-import { ShieldCheck, Sparkles, Timer, Lock } from 'lucide-react';
+import { ShieldCheck, Sparkles, Timer, Lock, UserRound } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.tsx';
 
 function GoogleLogo() {
@@ -25,7 +25,8 @@ function GoogleLogo() {
 }
 
 export function AuthGate() {
-  const { authReady, signingIn, authError, signInWithGoogle } = useAuth();
+  const { authReady, signingIn, enteringGuest, authError, signInWithGoogle, continueAsGuest } = useAuth();
+  const busy = !authReady || signingIn || enteringGuest;
 
   return (
     <div className="ds-auth-screen">
@@ -40,7 +41,7 @@ export function AuthGate() {
 
         <h1 className="ds-auth-title">Your private, verified focus workspace</h1>
         <p className="ds-auth-subtitle">
-          Sign in with Google to save your tasks, run proof-verified focus sprints, and get a fair daily AI allowance — no setup required.
+          Sign in with Google to save your profile, or try DoneSprint instantly as a guest with 25 free AI credits per day.
         </p>
 
         <div className="ds-auth-features">
@@ -54,7 +55,7 @@ export function AuthGate() {
           </div>
           <div className="ds-auth-feature">
             <Sparkles size={16} className="ds-auth-feature-icon" />
-            <span>Protected daily AI quota per account (resets UTC midnight)</span>
+            <span>Protected daily AI quota (resets UTC midnight)</span>
           </div>
         </div>
 
@@ -67,16 +68,30 @@ export function AuthGate() {
         <button
           type="button"
           className="ds-google-btn"
-          disabled={!authReady || signingIn}
+          disabled={busy}
           onClick={() => void signInWithGoogle()}
         >
           <GoogleLogo />
           <span>{!authReady ? 'Checking session…' : signingIn ? 'Opening Google Sign-In…' : 'Continue with Google'}</span>
         </button>
 
+        <div className="ds-auth-divider" aria-hidden="true">
+          <span>or</span>
+        </div>
+
+        <button
+          type="button"
+          className="ds-guest-btn"
+          disabled={busy}
+          onClick={() => void continueAsGuest()}
+        >
+          <UserRound size={16} />
+          <span>{enteringGuest ? 'Starting guest session…' : 'Try as Guest (25 AI credits/day)'}</span>
+        </button>
+
         <div className="ds-auth-footnote">
           <Lock size={12} style={{ verticalAlign: -2, marginRight: 5 }} />
-          Your account stays strictly private. Server API credentials are never exposed to the browser.
+          Guest sessions stay temporary and isolated with limited credits. Server API credentials are never exposed to the browser.
         </div>
       </div>
     </div>

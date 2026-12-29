@@ -3852,6 +3852,53 @@ textarea,
   cursor: not-allowed;
 }
 
+.ds-auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+  color: #7E968B;
+  font-size: 0.76rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.ds-auth-divider::before,
+.ds-auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: rgba(237, 243, 240, 0.14);
+}
+
+.ds-guest-btn {
+  width: 100%;
+  min-height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border-radius: 12px;
+  border: 1px solid rgba(45, 212, 138, 0.35);
+  background: rgba(45, 212, 138, 0.09);
+  color: #EDF3F0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.ds-guest-btn:hover:not(:disabled) {
+  background: rgba(45, 212, 138, 0.16);
+  border-color: rgba(45, 212, 138, 0.58);
+  transform: translateY(-1px);
+}
+
+.ds-guest-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
 .ds-auth-footnote {
   margin-top: 16px;
   font-size: 0.76rem;

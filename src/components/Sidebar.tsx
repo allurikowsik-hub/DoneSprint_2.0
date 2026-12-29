@@ -12,6 +12,8 @@ interface SidebarProps {
   onNavigateStage: (stage: StageInfo) => void;
   onNavigatePage: (page: PageKey) => void;
   onSignOut: () => void;
+  onUpgradeWithGoogle?: () => void;
+  isGuest?: boolean;
   displayName?: string;
   quota?: QuotaStatus | null;
 }
@@ -25,6 +27,8 @@ export function Sidebar({
   onNavigateStage,
   onNavigatePage,
   onSignOut,
+  onUpgradeWithGoogle,
+  isGuest = false,
   displayName,
   quota,
 }: SidebarProps) {
@@ -224,12 +228,12 @@ export function Sidebar({
             {displayName || user.email}
           </div>
           <div className="ds-status-sub" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {displayName ? user.email : 'Google verified account'}
+            {isGuest ? 'Temporary trial · Limited credits' : displayName ? user.email : 'Google verified account'}
           </div>
           {quota && (
             <div className="ds-quota-sidebar">
               <div className="ds-spacer-between" style={{ fontSize: '0.72rem', color: '#A8BBB2', marginBottom: 4 }}>
-                <span>Daily AI Quota</span>
+                <span>{isGuest ? 'Guest AI Credits' : 'Daily AI Quota'}</span>
                 <span style={{ fontFamily: 'JetBrains Mono, monospace', color: quota.enforced && quota.remaining <= 0 ? '#FCA5A5' : '#EDF3F0' }}>
                   {quota.enforced ? `${quota.used}/${quota.limit}` : `Local · 0/${quota.limit}`}
                 </span>
@@ -244,12 +248,22 @@ export function Sidebar({
           )}
         </div>
 
+        {isGuest && onUpgradeWithGoogle && (
+          <button
+            className="ds-btn ds-btn-primary ds-btn-sm"
+            style={{ width: '100%', marginTop: 8 }}
+            onClick={onUpgradeWithGoogle}
+          >
+            Sign in with Google
+          </button>
+        )}
+
         <button
           className="ds-btn ds-btn-secondary ds-btn-sm"
           style={{ width: '100%', marginTop: 8 }}
           onClick={onSignOut}
         >
-          <LogOut size={13} /> Sign Out
+          <LogOut size={13} /> {isGuest ? 'Exit Guest' : 'Sign Out'}
         </button>
       </div>
     </aside>

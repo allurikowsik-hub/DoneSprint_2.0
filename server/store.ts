@@ -334,7 +334,7 @@ export function buildStages(task: WorkflowTaskState | null): StageInfo[] {
   });
 }
 
-export function buildSnapshot(userId: string): WorkspaceSnapshot {
+export function buildSnapshot(userId: string, ipHash?: string): WorkspaceSnapshot {
   const ws = getOrCreateWorkspace(userId);
   const rawActive = ws.activeTaskId ? ws.tasks.get(ws.activeTaskId) || null : null;
   const activeTask = reconcileTask(ws, rawActive);
@@ -389,6 +389,7 @@ export function buildSnapshot(userId: string): WorkspaceSnapshot {
     user: {
       email: ws.email,
       provider: ws.provider,
+      is_guest: userId.startsWith('guest_'),
     },
     active_task: activeTask,
     active_plan: activePlan,
@@ -406,7 +407,7 @@ export function buildSnapshot(userId: string): WorkspaceSnapshot {
       api_calls_count: usage.calls,
       total_tokens: usage.tokens,
     },
-    quota: getQuotaStatus(userId, isSarvamConfigured()),
+    quota: getQuotaStatus(userId, isSarvamConfigured(), ipHash),
     recovery_preferences: ws.recoveryPreferences,
     recovery_candidates: recoveryCandidates,
     recovery_attention_count: recoveryAttentionCount,

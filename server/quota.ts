@@ -12,13 +12,41 @@ const DATA_DIR = path.resolve(process.cwd(), 'data');
 const QUOTA_FILE = path.join(DATA_DIR, 'ai_quotas.json');
 
 const DEFAULT_DAILY_LIMIT = 25;
+const DEFAULT_GUEST_DAILY_LIMIT = 25;
+const DEFAULT_GUEST_IP_DAILY_LIMIT = 50;
 const quotaMap = new Map<string, StoredQuotaRecord>();
+const guestIpMap = new Map<string, string>();
 let hydrated = false;
+
+export function registerGuestIpHash(uid: string, ipHash?: string): void {
+  if (!uid.startsWith('guest_') || !ipHash) return;
+  guestIpMap.set(uid, ipHash);
+  if (guestIpMap.size > 5000) {
+    const firstKey = guestIpMap.keys().next().value;
+    if (firstKey) guestIpMap.delete(firstKey);
+  }
+}
 
 export function getDailyQuotaLimit(): number {
   const raw = Number(process.env.DAILY_AI_QUOTA_LIMIT);
   if (!Number.isFinite(raw) || raw < 1) return DEFAULT_DAILY_LIMIT;
   return Math.min(10000, Math.floor(raw));
+}
+
+export function getGuestDailyQuotaLimit(): number {
+  const raw = Number(process.env.GUEST_DAILY_AI_QUOTA_LIMIT);
+  if (!Number.isFinite(raw) || raw < 1) return DEFAULT_GUEST_DAILY_LIMIT;
+  return Math.min(100, Math.floor(raw));
+}
+
+export function getGuestIpDailyQuotaLimit(): number {
+  const raw = Number(process.env.GUEST_IP_DAILY_AI_QUOTA_LIMIT);
+  if (!Number.isFinite(raw) || raw < 1) return DEFAULT_GUEST_IP_DAILY_LIMIT;
+  return Math.min(500, Math.floor(raw));
+}
+
+function isGuestId(uid: string): boolean {
+  return uid.startsWith('guest_');
 }
 
 function getUtcDateKey(now = new Date()): string {
@@ -86,43 +114,86 @@ function persistNow(): void {
   }
 }
 
-export function getQuotaStatus(uid: string, enforced = true): QuotaStatus {
+function readBucketUsed(key: string, dateKey: string): number {
+  const existing = quotaMap.get(key);
+  return existing && existing.dateKey === dateKey ? existing.used : 0;
+}
+
+export function getQuotaStatus(uid: string, enforced = true, ipHash?: string): QuotaStatus {
   hydrateOnce();
   const now = new Date();
   const dateKey = getUtcDateKey(now);
-  const limit = getDailyQuotaLimit();
-  const existing = quotaMap.get(uid);
-  const used = existing && existing.dateKey === dateKey ? existing.used : 0;
+  const guest = isGuestId(uid);
+  const resolvedIpHash = ipHash ?? (guest ? guestIpMap.get(uid) : undefined);
+  const limit = guest ? getGuestDailyQuotaLimit() : getDailyQuotaLimit();
+  const sessionUsed = readBucketUsed(uid, dateKey);
+  let remaining = Math.max(0, limit - sessionUsed);
+  let used = sessionUsed;
+
+  if (guest && resolvedIpHash) {
+    const ipLimit = getGuestIpDailyQuotaLimit();
+    const ipUsed = readBucketUsed(`guest_ip:${resolvedIpHash}`, dateKey);
+    const ipRemaining = Math.max(0, ipLimit - ipUsed);
+    if (ipRemaining < remaining) {
+      remaining = ipRemaining;
+      used = Math.max(used, limit - remaining);
+    }
+  }
+
   return {
     used,
     limit,
-    remaining: Math.max(0, limit - used),
+    remaining,
     reset_at: getNextUtcMidnightIso(now),
     date_key: dateKey,
     enforced,
+    is_guest: guest,
   };
 }
 
-export function consumeQuota(uid: string, enforced: boolean): QuotaStatus & { allowed: boolean } {
+export function consumeQuota(
+  uid: string,
+  enforced: boolean,
+  ipHash?: string
+): QuotaStatus & { allowed: boolean } {
   hydrateOnce();
-  const status = getQuotaStatus(uid, enforced);
+  const guest = isGuestId(uid);
+  const resolvedIpHash = ipHash ?? (guest ? guestIpMap.get(uid) : undefined);
+  const status = getQuotaStatus(uid, enforced, resolvedIpHash);
   if (!enforced) {
     return { ...status, allowed: true };
   }
-  if (status.used >= status.limit) {
+  const sessionUsed = readBucketUsed(uid, status.date_key);
+  const sessionLimit = guest ? getGuestDailyQuotaLimit() : getDailyQuotaLimit();
+
+  if (sessionUsed >= sessionLimit) {
     return { ...status, remaining: 0, allowed: false };
   }
-  const nextUsed = status.used + 1;
+
+  if (guest && resolvedIpHash) {
+    const ipKey = `guest_ip:${resolvedIpHash}`;
+    const ipUsed = readBucketUsed(ipKey, status.date_key);
+    const ipLimit = getGuestIpDailyQuotaLimit();
+    if (ipUsed >= ipLimit) {
+      return { ...status, remaining: 0, allowed: false };
+    }
+    quotaMap.set(ipKey, {
+      dateKey: status.date_key,
+      used: ipUsed + 1,
+      updatedAt: new Date().toISOString(),
+    });
+  }
+
   quotaMap.set(uid, {
     dateKey: status.date_key,
-    used: nextUsed,
+    used: sessionUsed + 1,
     updatedAt: new Date().toISOString(),
   });
   persistNow();
+
+  const updated = getQuotaStatus(uid, enforced, resolvedIpHash);
   return {
-    ...status,
-    used: nextUsed,
-    remaining: Math.max(0, status.limit - nextUsed),
+    ...updated,
     allowed: true,
   };
 }

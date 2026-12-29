@@ -7,6 +7,8 @@ interface SettingsViewProps {
   busy: boolean;
   quota?: QuotaStatus | null;
   userDisplayName?: string;
+  isGuest?: boolean;
+  onUpgradeWithGoogle?: () => void;
   onSignOut: () => void;
   onSaveSettings: (payload: { default_sprint_minutes?: number; show_dev_diagnostics?: boolean }) => Promise<void>;
   onResetWorkspace: () => Promise<void>;
@@ -17,6 +19,8 @@ export function SettingsView({
   busy,
   quota,
   userDisplayName,
+  isGuest = false,
+  onUpgradeWithGoogle,
   onSignOut,
   onSaveSettings,
   onResetWorkspace,
@@ -116,24 +120,39 @@ export function SettingsView({
           )}
 
           <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid rgba(237, 243, 240, 0.12)' }}>
-            <div className="ds-label">Signed-In Account</div>
+            <div className="ds-label">{isGuest ? 'Guest Session' : 'Signed-In Account'}</div>
             <div className="ds-row" style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: '0.86rem', fontWeight: 600, color: '#EDF3F0', display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <ShieldCheck size={14} color="#2DD48A" />
+                  <ShieldCheck size={14} color={isGuest ? '#38BDF8' : '#2DD48A'} />
                   <span>{userDisplayName || snapshot.user.email}</span>
                 </div>
-                {userDisplayName && (
-                  <div className="ds-muted" style={{ fontSize: '0.76rem' }}>{snapshot.user.email}</div>
-                )}
+                <div className="ds-muted" style={{ fontSize: '0.76rem' }}>
+                  {isGuest
+                    ? 'Temporary guest mode (25 daily AI credits) — sign in to save your profile'
+                    : userDisplayName
+                      ? snapshot.user.email
+                      : 'Verified Google account'}
+                </div>
               </div>
-              <button
-                type="button"
-                className="ds-btn ds-btn-secondary ds-btn-sm"
-                onClick={onSignOut}
-              >
-                <LogOut size={13} /> Sign Out
-              </button>
+              <div className="ds-row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                {isGuest && onUpgradeWithGoogle && (
+                  <button
+                    type="button"
+                    className="ds-btn ds-btn-primary ds-btn-sm"
+                    onClick={onUpgradeWithGoogle}
+                  >
+                    Sign in with Google
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="ds-btn ds-btn-secondary ds-btn-sm"
+                  onClick={onSignOut}
+                >
+                  <LogOut size={13} /> {isGuest ? 'Exit Guest' : 'Sign Out'}
+                </button>
+              </div>
             </div>
           </div>
 
